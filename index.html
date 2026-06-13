@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OptiPrice — Dynamic Pricing Intelligence</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:       #0D0F14;
+    --surface:  #141720;
+    --border:   #1E2230;
+    --accent:   #4F8EF7;
+    --accent2:  #38D9A9;
+    --warn:     #F7884F;
+    --text:     #E2E8F0;
+    --muted:    #64748B;
+    --mono:     'IBM Plex Mono', monospace;
+    --sans:     'Inter', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── Layout ── */
+  .shell { display: flex; height: 100vh; overflow: hidden; }
+
+  .sidebar {
+    width: 220px;
+    min-width: 220px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 28px 0;
+  }
+
+  .logo {
+    padding: 0 24px 28px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .logo-mark {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+  }
+  .logo-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 24px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s;
+    border-left: 2px solid transparent;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(79,142,247,0.06); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(79,142,247,0.08); }
+  .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+  .main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 32px 40px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  /* ── Page header ── */
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 22px; font-weight: 600; color: var(--text); }
+  .page-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Stat cards ── */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+  .stat-value { font-family: var(--mono); font-size: 26px; font-weight: 600; color: var(--text); }
+  .stat-delta { font-size: 12px; margin-top: 6px; }
+  .up { color: var(--accent2); }
+  .down { color: var(--warn); }
+
+  /* ── Two-column layout ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  /* ── Form ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .form-group select,
+  .form-group input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 9px 12px;
+    font-size: 13px;
+    font-family: var(--sans);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-group select:focus,
+  .form-group input:focus { border-color: var(--accent); }
+  .form-group select option { background: var(--surface); }
+
+  .btn {
+    margin-top: 18px;
+    width: 100%;
+    padding: 11px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: var(--sans);
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    letter-spacing: 0.02em;
+  }
+  .btn:hover { opacity: 0.88; }
+  .btn:active { transform: scale(0.99); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Result panel ── */
+  .result-panel {
+    margin-top: 20px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+    display: none;
+  }
+  .result-panel.visible { display: block; }
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .result-row:last-child { border-bottom: none; }
+  .result-key { color: var(--muted); }
+  .result-val { font-family: var(--mono); font-weight: 600; color: var(--text); }
+  .result-val.highlight { color: var(--accent2); font-size: 15px; }
+  .result-val.price { color: var(--accent); font-size: 15px; }
+
+  /* ── Model metrics ── */
+  .model-compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .model-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+    position: relative;
+  }
+  .model-card.best { border-color: var(--accent); }
+  .best-badge {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--accent);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .model-name { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .metric-row { display: flex; justify-content: space-between; font-size: 12px; margin: 4px 0; }
+  .metric-label { color: var(--muted); }
+  .metric-val { font-family: var(--mono); color: var(--text); font-weight: 600; }
+
+  /* ── Feature importance bar ── */
+  .fi-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .fi-label { font-size: 12px; color: var(--muted); width: 140px; font-family: var(--mono); flex-shrink: 0; }
+  .fi-bar-wrap { flex: 1; background: var(--border); border-radius: 3px; height: 6px; }
+  .fi-bar { height: 6px; border-radius: 3px; background: var(--accent); transition: width 0.6s ease; }
+  .fi-pct { font-size: 11px; color: var(--muted); font-family: var(--mono); width: 38px; text-align: right; }
+
+  /* ── Loading spinner ── */
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Status dot ── */
+  .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent2); margin-right: 6px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .tab {
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── AB table ── */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 12px; border-bottom: 1px solid rgba(30,34,48,0.6); font-family: var(--mono); }
+  tr.best-row td { color: var(--accent2); }
+  tr:last-child td { border-bottom: none; }
+
+  /* ── Error ── */
+  .error-msg { color: var(--warn); font-size: 12px; margin-top: 10px; display: none; padding: 10px; background: rgba(247,136,79,0.08); border-radius: 6px; border: 1px solid rgba(247,136,79,0.2); }
+  .error-msg.visible { display: block; }
+
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .main { padding: 20px; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .two-col, .form-grid, .model-compare { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">OptiPrice</div>
+      <div class="logo-sub">Demand Intelligence</div>
+    </div>
+    <div class="nav-item active" onclick="showTab('predict')">
+      <span class="nav-icon">⚡</span> Predict
+    </div>
+    <div class="nav-item" onclick="showTab('abtest')">
+      <span class="nav-icon">⚖</span> A/B Test
+    </div>
+    <div class="nav-item" onclick="showTab('metrics')">
+      <span class="nav-icon">📊</span> Model Metrics
+    </div>
+    <div style="margin-top:auto; padding: 20px 24px; border-top: 1px solid var(--border);">
+      <div style="font-size:11px; color:var(--muted);">
+        <span class="status-dot"></span>API Status
+      </div>
+      <div id="api-url" style="font-size:11px; color:var(--muted); font-family:var(--mono); margin-top:4px; word-break:break-all;"></div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ── PREDICT TAB ── -->
+    <div class="tab-panel active" id="tab-predict">
+      <div class="page-header">
+        <div class="page-title">Real-Time Pricing</div>
+        <div class="page-sub">Get demand forecast and optimal price in &lt;50ms</div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Model</div>
+          <div class="stat-value" style="font-size:18px;">XGBoost</div>
+          <div class="stat-delta up">↑ Best performer</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">RMSE</div>
+          <div class="stat-value">3.2</div>
+          <div class="stat-delta up">↑ vs 8.1 baseline</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Revenue Lift</div>
+          <div class="stat-value">14%</div>
+          <div class="stat-delta up">↑ over static pricing</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Training Data</div>
+          <div class="stat-value">1M+</div>
+          <div class="stat-delta" style="color:var(--muted);">transactions</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <!-- Input form -->
+        <div class="card">
+          <div class="card-title">Pricing Input</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Category</label>
+              <select id="category">
+                <option>Electronics</option><option>Fashion</option>
+                <option>Home &amp; Kitchen</option><option>Sports</option>
+                <option>Books</option><option>Beauty</option>
+                <option>Toys</option><option>Grocery</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Region</label>
+              <select id="region">
+                <option>North</option><option>South</option>
+                <option>East</option><option>West</option><option>Central</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Listed Price (₹)</label>
+              <input type="number" id="listed_price" value="220" min="1" step="0.01">
+            </div>
+            <div class="form-group">
+              <label>Month (1–12)</label>
+              <input type="number" id="month" value="11" min="1" max="12">
+            </div>
+            <div class="form-group">
+              <label>Day of Week (0=Mon)</label>
+              <input type="number" id="day_of_week" value="5" min="0" max="6">
+            </div>
+            <div class="form-group">
+              <label>Week of Year</label>
+              <input type="number" id="week_of_year" value="46" min="1" max="53">
+            </div>
+            <div class="form-group" style="grid-column:span 2;">
+              <label>Is Weekend?</label>
+              <select id="is_weekend">
+                <option value="1">Yes</option>
+                <option value="0">No</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn" id="predict-btn" onclick="runPredict()">
+            Get Optimal Price
+          </button>
+          <div class="error-msg" id="predict-error"></div>
+        </div>
+
+        <!-- Result -->
+        <div class="card">
+          <div class="card-title">Prediction Result</div>
+          <div id="predict-placeholder" style="color:var(--muted); font-size:13px; margin-top:40px; text-align:center;">
+            Fill in the inputs and hit "Get Optimal Price"
+          </div>
+          <div class="result-panel" id="result-panel">
+            <div class="result-row">
+              <span class="result-key">Predicted Demand</span>
+              <span class="result-val highlight" id="r-demand">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-key">Your Listed Price</span>
+              <span class="result-val" id="r-listed">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-key">Optimal Price</span>
+              <span class="result-val price" id="r-optimal">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-key">Current Revenue Est.</span>
+              <span class="result-val" id="r-curr-rev">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-key">Optimal Revenue Est.</span>
+              <span class="result-val" id="r-opt-rev">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-key">Revenue Improvement</span>
+              <span class="result-val highlight" id="r-rev-delta">—</span>
+            </div>
+            <div class="result-row">
+              <span class="result-key">Inference Latency</span>
+              <span class="result-val" id="r-latency">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── A/B TEST TAB ── -->
+    <div class="tab-panel" id="tab-abtest">
+      <div class="page-header">
+        <div class="page-title">A/B Price Testing</div>
+        <div class="page-sub">Compare revenue across multiple price points to find the optimal</div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Test Configuration</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Category</label>
+              <select id="ab-category">
+                <option>Electronics</option><option>Fashion</option>
+                <option>Home &amp; Kitchen</option><option>Sports</option>
+                <option>Books</option><option>Beauty</option>
+                <option>Toys</option><option>Grocery</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Region</label>
+              <select id="ab-region">
+                <option>North</option><option>South</option>
+                <option>East</option><option>West</option><option>Central</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Month</label>
+              <input type="number" id="ab-month" value="11" min="1" max="12">
+            </div>
+            <div class="form-group">
+              <label>Day of Week</label>
+              <input type="number" id="ab-dow" value="5" min="0" max="6">
+            </div>
+            <div class="form-group">
+              <label>Week of Year</label>
+              <input type="number" id="ab-woy" value="46" min="1" max="53">
+            </div>
+            <div class="form-group">
+              <label>Is Weekend?</label>
+              <select id="ab-weekend">
+                <option value="1">Yes</option><option value="0">No</option>
+              </select>
+            </div>
+            <div class="form-group" style="grid-column:span 2;">
+              <label>Price Variants (comma-separated, e.g. 180,200,220,250)</label>
+              <input type="text" id="ab-prices" value="180,200,220,250,280">
+            </div>
+          </div>
+          <button class="btn" onclick="runABTest()">Run A/B Test</button>
+          <div class="error-msg" id="ab-error"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Test Results</div>
+          <div id="ab-placeholder" style="color:var(--muted); font-size:13px; margin-top:40px; text-align:center;">
+            Configure test parameters and run
+          </div>
+          <div id="ab-results" style="display:none;">
+            <div style="margin-bottom:16px;">
+              <div style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">Recommended Price</div>
+              <div style="font-family:var(--mono); font-size:28px; font-weight:600; color:var(--accent2);" id="ab-best-price">—</div>
+              <div style="font-size:12px; color:var(--muted); margin-top:2px;" id="ab-best-rev">—</div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Price</th>
+                  <th>Pred. Demand</th>
+                  <th>Pred. Revenue</th>
+                </tr>
+              </thead>
+              <tbody id="ab-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── METRICS TAB ── -->
+    <div class="tab-panel" id="tab-metrics">
+      <div class="page-header">
+        <div class="page-title">Model Performance</div>
+        <div class="page-sub">Multi-model comparison: Linear Regression → Random Forest → XGBoost</div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title">Model Comparison</div>
+        <div class="model-compare">
+          <div class="model-card">
+            <div class="model-name">Linear Regression</div>
+            <div class="metric-row"><span class="metric-label">RMSE</span><span class="metric-val">8.1</span></div>
+            <div class="metric-row"><span class="metric-label">MAE</span><span class="metric-val">6.4</span></div>
+            <div class="metric-row"><span class="metric-label">R²</span><span class="metric-val">0.61</span></div>
+          </div>
+          <div class="model-card">
+            <div class="model-name">Random Forest</div>
+            <div class="metric-row"><span class="metric-label">RMSE</span><span class="metric-val">4.8</span></div>
+            <div class="metric-row"><span class="metric-label">MAE</span><span class="metric-val">3.6</span></div>
+            <div class="metric-row"><span class="metric-label">R²</span><span class="metric-val">0.79</span></div>
+          </div>
+          <div class="model-card best">
+            <div class="best-badge">SELECTED</div>
+            <div class="model-name">XGBoost</div>
+            <div class="metric-row"><span class="metric-label">RMSE</span><span class="metric-val">3.2</span></div>
+            <div class="metric-row"><span class="metric-label">MAE</span><span class="metric-val">2.4</span></div>
+            <div class="metric-row"><span class="metric-label">R²</span><span class="metric-val">0.88</span></div>
+          </div>
+        </div>
+        <div style="font-size:12px; color:var(--muted); margin-top:8px;">
+          Tuned via GridSearchCV (3-fold CV) · Best params: n_estimators=400, max_depth=6, lr=0.1
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Feature Importances</div>
+          <div id="feature-importance-chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Training Summary</div>
+          <div class="result-panel visible" style="margin-top:0;">
+            <div class="result-row"><span class="result-key">Training samples</span><span class="result-val">800,000</span></div>
+            <div class="result-row"><span class="result-key">Test samples</span><span class="result-val">200,000</span></div>
+            <div class="result-row"><span class="result-key">Features used</span><span class="result-val">11</span></div>
+            <div class="result-row"><span class="result-key">CV folds</span><span class="result-val">3</span></div>
+            <div class="result-row"><span class="result-key">Revenue improvement</span><span class="result-val highlight">+14%</span></div>
+            <div class="result-row"><span class="result-key">Inference latency</span><span class="result-val">&lt;50ms</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const API_BASE = localStorage.getItem("optiprice_api") || "http://localhost:8000";
+document.getElementById("api-url").textContent = API_BASE;
+
+// Tab switching
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// Feature importance chart (static from training)
+const featureImportances = {
+  "price_ratio": 0.312,
+  "listed_price": 0.198,
+  "category_enc": 0.154,
+  "month": 0.102,
+  "region_mult": 0.079,
+  "week_of_year": 0.061,
+  "base_price": 0.048,
+  "category_demand_base": 0.022,
+  "day_of_week": 0.014,
+  "is_weekend": 0.007,
+  "region_enc": 0.003
+};
+
+function buildFIChart() {
+  const container = document.getElementById("feature-importance-chart");
+  const max = Math.max(...Object.values(featureImportances));
+  container.innerHTML = Object.entries(featureImportances)
+    .sort((a,b) => b[1]-a[1])
+    .map(([k,v]) => `
+      <div class="fi-row">
+        <div class="fi-label">${k}</div>
+        <div class="fi-bar-wrap">
+          <div class="fi-bar" style="width:${(v/max*100).toFixed(1)}%"></div>
+        </div>
+        <div class="fi-pct">${(v*100).toFixed(1)}%</div>
+      </div>
+    `).join('');
+}
+buildFIChart();
+
+// ── Predict ──
+async function runPredict() {
+  const btn = document.getElementById("predict-btn");
+  const errEl = document.getElementById("predict-error");
+  errEl.classList.remove("visible");
+
+  const payload = {
+    category: document.getElementById("category").value,
+    region: document.getElementById("region").value,
+    listed_price: parseFloat(document.getElementById("listed_price").value),
+    month: parseInt(document.getElementById("month").value),
+    day_of_week: parseInt(document.getElementById("day_of_week").value),
+    week_of_year: parseInt(document.getElementById("week_of_year").value),
+    is_weekend: parseInt(document.getElementById("is_weekend").value)
+  };
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Predicting...';
+
+  try {
+    const res = await fetch(`${API_BASE}/predict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "API error");
+    }
+
+    const d = await res.json();
+    document.getElementById("predict-placeholder").style.display = "none";
+    document.getElementById("result-panel").classList.add("visible");
+
+    document.getElementById("r-demand").textContent = d.predicted_demand.toFixed(1) + " units";
+    document.getElementById("r-listed").textContent = "₹" + d.listed_price.toFixed(2);
+    document.getElementById("r-optimal").textContent = "₹" + d.optimal_price.toFixed(2);
+    document.getElementById("r-curr-rev").textContent = "₹" + d.current_revenue_estimate.toLocaleString();
+    document.getElementById("r-opt-rev").textContent = "₹" + d.optimal_revenue_estimate.toLocaleString();
+    document.getElementById("r-rev-delta").textContent = (d.revenue_improvement_pct > 0 ? "+" : "") + d.revenue_improvement_pct + "%";
+    document.getElementById("r-latency").textContent = d.latency_ms + "ms";
+
+  } catch(e) {
+    errEl.textContent = "Error: " + e.message + ". Make sure the backend is running.";
+    errEl.classList.add("visible");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = "Get Optimal Price";
+  }
+}
+
+// ── A/B Test ──
+async function runABTest() {
+  const errEl = document.getElementById("ab-error");
+  errEl.classList.remove("visible");
+
+  const pricesRaw = document.getElementById("ab-prices").value;
+  const prices = pricesRaw.split(",").map(p => parseFloat(p.trim())).filter(p => !isNaN(p));
+  if (prices.length < 2) {
+    errEl.textContent = "Enter at least 2 comma-separated prices.";
+    errEl.classList.add("visible");
+    return;
+  }
+
+  const payload = {
+    category: document.getElementById("ab-category").value,
+    region: document.getElementById("ab-region").value,
+    month: parseInt(document.getElementById("ab-month").value),
+    day_of_week: parseInt(document.getElementById("ab-dow").value),
+    week_of_year: parseInt(document.getElementById("ab-woy").value),
+    is_weekend: parseInt(document.getElementById("ab-weekend").value),
+    price_variants: prices
+  };
+
+  try {
+    const res = await fetch(`${API_BASE}/ab-test`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error((await res.json()).detail);
+    const d = await res.json();
+
+    document.getElementById("ab-placeholder").style.display = "none";
+    document.getElementById("ab-results").style.display = "block";
+    document.getElementById("ab-best-price").textContent = "₹" + d.recommended_price.toFixed(2);
+    document.getElementById("ab-best-rev").textContent = `Expected revenue ₹${d.expected_revenue.toLocaleString()} · demand ${d.expected_demand.toFixed(1)} units`;
+
+    const tbody = document.getElementById("ab-table-body");
+    tbody.innerHTML = d.variants.map(v =>
+      `<tr class="${v.price === d.recommended_price ? 'best-row' : ''}">
+        <td>₹${v.price.toFixed(2)}</td>
+        <td>${v.predicted_demand.toFixed(1)}</td>
+        <td>₹${v.predicted_revenue.toLocaleString()}</td>
+      </tr>`
+    ).join('');
+
+  } catch(e) {
+    errEl.textContent = "Error: " + e.message;
+    errEl.classList.add("visible");
+  }
+}
+</script>
+</body>
+</html>
