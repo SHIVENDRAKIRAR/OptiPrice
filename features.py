@@ -24,10 +24,8 @@ def engineer_features(df: pd.DataFrame, encoders: dict = None, fit: bool = True)
     """
     df = df.copy()
 
-    # Price ratio — key demand signal
     df["price_ratio"] = df["listed_price"] / df["base_price"]
 
-    # Encode categoricals
     if encoders is None:
         encoders = {}
 
