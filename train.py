@@ -49,10 +49,7 @@ def evaluate(name: str, model, X_test, y_test) -> dict:
 
 
 def compute_revenue_improvement(model, X_test, y_test, df_test) -> float:
-    """
-    Compare revenue: baseline (listed_price) vs optimal pricing strategy.
-    Optimal price = listed_price adjusted by predicted demand signal.
-    """
+
     pred_demand = model.predict(X_test)
     actual_demand = y_test.values
     base_prices = df_test["listed_price"].values

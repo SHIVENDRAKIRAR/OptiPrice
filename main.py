@@ -20,7 +20,6 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, validator
 
-# ── Load model artifacts ──
 BASE_DIR = Path(__file__).parent.parent
 MODEL_PATH = BASE_DIR / "models" / "xgboost_model.pkl"
 ENCODER_PATH = BASE_DIR / "models" / "encoders.pkl"
