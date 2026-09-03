@@ -32,21 +32,6 @@ on this synthetic dataset. The current pricing rule
 not a revenue-maximizing optimizer, so it doesn't reliably beat static
 pricing — that's the next thing to fix (see Future Work).
 
-## What's real vs. what's a stub
-
-Being upfront since this is a learning project:
-
-- ✅ Data generation, feature engineering, multi-model training/tuning, and
-  the trained XGBoost model are real and reproducible end-to-end.
-- ✅ `/predict`, `/predict/batch`, `/metrics`, `/health` are implemented and
-  wired to the trained model.
-- ✅ Dashboard pulls live numbers from `/metrics` — no hardcoded stats.
-- ⚠️ `/ab-test` works but its "optimal price" logic is the same simple
-  heuristic used in `/predict`, not a separately optimized pricing policy.
-- ⚠️ Revenue improvement is currently negative — flagged honestly above,
-  not hidden. The heuristic needs real optimization (e.g. search over a
-  price grid per predicted demand curve) to beat baseline.
-
 ## API Endpoints
 
 | Method | Endpoint          | Description                              |
