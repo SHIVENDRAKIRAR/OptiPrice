@@ -1,13 +1,14 @@
 # OptiPrice — Demand Forecasting & Dynamic Pricing
 
 An ML pipeline + FastAPI service that predicts product demand and recommends
-a price adjustment based on that prediction. Trained on 1M simulated
-e-commerce transactions; served through a REST API with an interactive
-dashboard for testing predictions and comparing price variants.
+a price adjustment based on that prediction. Built to practice the full
+loop — data generation, feature engineering, model comparison, and serving
+a trained model behind a real API — end to end, not just notebook work.
 
 ## Results
 
-Trained on 800K rows, evaluated on a held-out 200K test set.
+Trained on 800K rows, evaluated on a held-out 200K test set (1M simulated
+e-commerce transactions total).
 
 | Model             | RMSE   | MAE   | R²     |
 |-------------------|--------|-------|--------|
@@ -15,20 +16,21 @@ Trained on 800K rows, evaluated on a held-out 200K test set.
 | Random Forest      | 12.13  | 8.09  | 0.967  |
 | **XGBoost**        | **11.66** | **7.69** | **0.969** |
 
-XGBoost was selected and tuned with `GridSearchCV` (3-fold CV):
+XGBoost cut RMSE by 54% over the linear baseline. Selected and tuned with
+`GridSearchCV` (3-fold CV):
 `n_estimators=400, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8`.
 
-Top features by importance: `category_demand_base` (48%) and `base_price` (35%)
-dominate — demand is mostly explained by product category and price tier, with
-listed price, seasonality, and region contributing smaller effects. Full
-breakdown is in `models/metrics.json` and rendered live on the dashboard's
-Metrics tab.
+Top features by importance: `category_demand_base` (48%) and `base_price`
+(35%) dominate — demand is mostly explained by product category and price
+tier, with listed price, seasonality, and region contributing smaller
+effects. Full breakdown is in `models/metrics.json` and rendered live on
+the dashboard's Metrics tab.
 
-**Revenue improvement from dynamic pricing vs. the flat/base pricing baseline:
--0.68%** on this synthetic dataset. The current pricing rule (`main.py`'s
-`compute_optimal_price`) is a simple demand-ratio heuristic, not a
-revenue-maximizing optimizer, so it doesn't reliably beat static pricing —
-that's the next thing to fix (see Future Work).
+**Revenue improvement from dynamic pricing vs. flat/base pricing: -0.68%**
+on this synthetic dataset. The current pricing rule
+(`main.py`'s `compute_optimal_price`) is a simple demand-ratio heuristic,
+not a revenue-maximizing optimizer, so it doesn't reliably beat static
+pricing — that's the next thing to fix (see Future Work).
 
 ## What's real vs. what's a stub
 
@@ -42,8 +44,18 @@ Being upfront since this is a learning project:
 - ⚠️ `/ab-test` works but its "optimal price" logic is the same simple
   heuristic used in `/predict`, not a separately optimized pricing policy.
 - ⚠️ Revenue improvement is currently negative — flagged honestly above,
-  not hidden. The pricing heuristic needs real optimization (e.g. search
-  over price grid per predicted demand curve) to beat baseline.
+  not hidden. The heuristic needs real optimization (e.g. search over a
+  price grid per predicted demand curve) to beat baseline.
+
+## API Endpoints
+
+| Method | Endpoint          | Description                              |
+|--------|-------------------|-------------------------------------------|
+| GET    | `/health`         | Health check + whether model is loaded    |
+| GET    | `/metrics`        | Full training metrics (model comparison, feature importances) |
+| POST   | `/predict`        | Single demand prediction + suggested price |
+| POST   | `/predict/batch`  | Batch predictions (up to 1,000 items)     |
+| POST   | `/ab-test`        | Compare predicted revenue across price variants |
 
 ## Tech Stack
 
@@ -94,16 +106,6 @@ Open `index.html` directly in a browser for the dashboard (it points at
 docker build -t optiprice-api .
 docker run -d -p 8000:8000 optiprice-api
 ```
-
-## API Endpoints
-
-| Method | Endpoint          | Description                              |
-|--------|-------------------|-------------------------------------------|
-| GET    | `/health`         | Health check + whether model is loaded    |
-| GET    | `/metrics`        | Full training metrics (model comparison, feature importances) |
-| POST   | `/predict`        | Single demand prediction + suggested price |
-| POST   | `/predict/batch`  | Batch predictions (up to 1,000 items)     |
-| POST   | `/ab-test`        | Compare predicted revenue across price variants |
 
 ## Future Work
 
