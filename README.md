@@ -1,184 +1,115 @@
-# OptiPrice: AI-Driven Dynamic Pricing & Demand Forecasting
+# OptiPrice — Demand Forecasting & Dynamic Pricing
 
-OptiPrice is an end-to-end machine learning system for **e-commerce demand forecasting and dynamic price optimisation**. It combines a trained ML pipeline with a containerised REST API to predict product demand and recommend pricing strategies in real time.
+An ML pipeline + FastAPI service that predicts product demand and recommends
+a price adjustment based on that prediction. Trained on 1M simulated
+e-commerce transactions; served through a REST API with an interactive
+dashboard for testing predictions and comparing price variants.
 
-The system performs feature engineering on transactional data, evaluates multiple regression models, and exposes predictions through a high-performance FastAPI backend.
+## Results
 
----
+Trained on 800K rows, evaluated on a held-out 200K test set.
 
-## 🚀 Features
+| Model             | RMSE   | MAE   | R²     |
+|-------------------|--------|-------|--------|
+| Linear Regression | 25.51  | 17.82 | 0.852  |
+| Random Forest      | 12.13  | 8.09  | 0.967  |
+| **XGBoost**        | **11.66** | **7.69** | **0.969** |
 
-### End-to-End ML Pipeline
+XGBoost was selected and tuned with `GridSearchCV` (3-fold CV):
+`n_estimators=400, max_depth=4, learning_rate=0.05, subsample=0.8, colsample_bytree=0.8`.
 
-* Built using **Pandas** and **NumPy** for data preprocessing, feature engineering, and exploratory data analysis (EDA).
-* Supports large-scale synthetic e-commerce datasets (1M+ transaction records).
+Top features by importance: `category_demand_base` (48%) and `base_price` (35%)
+dominate — demand is mostly explained by product category and price tier, with
+listed price, seasonality, and region contributing smaller effects. Full
+breakdown is in `models/metrics.json` and rendered live on the dashboard's
+Metrics tab.
 
-### Multi-Model Training & Evaluation
+**Revenue improvement from dynamic pricing vs. the flat/base pricing baseline:
+-0.68%** on this synthetic dataset. The current pricing rule (`main.py`'s
+`compute_optimal_price`) is a simple demand-ratio heuristic, not a
+revenue-maximizing optimizer, so it doesn't reliably beat static pricing —
+that's the next thing to fix (see Future Work).
 
-* Benchmarked multiple models including:
+## What's real vs. what's a stub
 
-  * Linear Regression
-  * Random Forest Regressor
-  * XGBoost
-* Hyperparameter tuning performed using **GridSearchCV**.
-* Best-performing model selected based on RMSE and prediction accuracy.
+Being upfront since this is a learning project:
 
-### Real-Time Pricing API
+- ✅ Data generation, feature engineering, multi-model training/tuning, and
+  the trained XGBoost model are real and reproducible end-to-end.
+- ✅ `/predict`, `/predict/batch`, `/metrics`, `/health` are implemented and
+  wired to the trained model.
+- ✅ Dashboard pulls live numbers from `/metrics` — no hardcoded stats.
+- ⚠️ `/ab-test` works but its "optimal price" logic is the same simple
+  heuristic used in `/predict`, not a separately optimized pricing policy.
+- ⚠️ Revenue improvement is currently negative — flagged honestly above,
+  not hidden. The pricing heuristic needs real optimization (e.g. search
+  over price grid per predicted demand curve) to beat baseline.
 
-* Built with **FastAPI** for low-latency inference.
-* Supports:
+## Tech Stack
 
-  * Single prediction requests
-  * Batch prediction processing
-* Designed for real-time pricing recommendations.
+- **ML**: Python, Pandas, NumPy, Scikit-Learn, XGBoost
+- **Backend**: FastAPI, Uvicorn, Pydantic
+- **Frontend**: HTML/CSS/JS (vanilla, no build step)
+- **Deployment**: Docker
 
-### A/B Testing Support
+## Project Structure
 
-* Includes experimental endpoints for comparing expected revenue across different pricing strategies.
-
-### Interactive Dashboard
-
-* Lightweight frontend dashboard to:
-
-  * Visualise model metrics
-  * Monitor feature importance
-  * Test pricing predictions interactively
-
----
-
-## 🛠️ Tech Stack
-
-### Machine Learning & Data
-
-* Python
-* Pandas
-* NumPy
-* Scikit-Learn
-* XGBoost
-
-### Backend
-
-* FastAPI
-* REST APIs
-* Uvicorn
-
-### Deployment
-
-* Docker
-
-### Frontend
-
-* HTML
-* CSS
-* JavaScript
-
----
-
-## 📂 Project Structure
-
-```text
+```
 optiprice/
-├── data/                  # Generated datasets
-├── models/                # Trained models and evaluation metrics
-├── features.py            # Feature engineering logic
-├── generate_data.py       # Synthetic data generation
-├── train.py               # Model training and tuning
-├── main.py                # FastAPI application
-├── index.html             # Frontend dashboard
-├── requirements.txt       # Dependencies
-├── Dockerfile             # Container setup
-└── README.md              # Documentation
+├── data/                  # Generated dataset (gitignored, run generate_data.py)
+├── models/                # Trained model, encoders, metrics.json (gitignored, run train.py)
+├── features.py            # Feature engineering
+├── generate_data.py       # Synthetic transaction data generator
+├── train.py                # Trains LR / RF / XGBoost, saves best model + metrics
+├── main.py                 # FastAPI app
+├── index.html               # Dashboard (predict, A/B test, metrics — reads live /metrics)
+├── requirements.txt
+├── Dockerfile
+└── README.md
 ```
 
----
-
-## 💻 Running Locally
-
-### 1. Clone the Repository
+## Running Locally
 
 ```bash
-git clone https://github.com/yourusername/OptiPrice.git
+git clone https://github.com/SHIVENDRAKIRAR/OptiPrice.git
 cd OptiPrice
-```
-
-### 2. Install Dependencies
-
-```bash
 pip install -r requirements.txt
-```
 
-### 3. Generate Dataset & Train Model
-
-Before running the API, generate the dataset and train the model:
-
-```bash
-# Generate synthetic transaction data
+# Generate data and train (creates models/xgboost_model.pkl, encoders.pkl, metrics.json)
 python generate_data.py
-
-# Train and evaluate models
 python train.py
-```
 
-This creates trained model artifacts inside the `models/` directory.
-
-### 4. Start the API Server
-
-Run the FastAPI backend:
-
-```bash
+# Start the API
 uvicorn main:app --reload
 ```
 
-API available at:
+API: `http://127.0.0.1:8000` · Docs: `http://127.0.0.1:8000/docs`
 
-```text
-http://127.0.0.1:8000
-```
+Open `index.html` directly in a browser for the dashboard (it points at
+`localhost:8000` by default).
 
-Interactive API docs:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-### 5. Launch Dashboard
-
-Open `index.html` in your browser to access the dashboard UI.
-
----
-
-## 🐳 Running with Docker
-
-### Build Docker Image
+## Running with Docker
 
 ```bash
 docker build -t optiprice-api .
-```
-
-### Run Container
-
-```bash
 docker run -d -p 8000:8000 optiprice-api
 ```
 
----
+## API Endpoints
 
-## 📡 API Endpoints
+| Method | Endpoint          | Description                              |
+|--------|-------------------|-------------------------------------------|
+| GET    | `/health`         | Health check + whether model is loaded    |
+| GET    | `/metrics`        | Full training metrics (model comparison, feature importances) |
+| POST   | `/predict`        | Single demand prediction + suggested price |
+| POST   | `/predict/batch`  | Batch predictions (up to 1,000 items)     |
+| POST   | `/ab-test`        | Compare predicted revenue across price variants |
 
-| Method | Endpoint         | Description                               |
-| ------ | ---------------- | ----------------------------------------- |
-| GET    | `/health`        | Health check                              |
-| GET    | `/metrics`       | Model metrics and feature importance      |
-| POST   | `/predict`       | Single-item demand and pricing prediction |
-| POST   | `/predict/batch` | Batch predictions (up to 1,000 items)     |
-| POST   | `/ab-test`       | Compare revenue across pricing variants   |
+## Future Work
 
----
-
-## 🎯 Future Improvements
-
-* Redis caching for faster inference
-* Database integration for historical predictions
-* Model retraining pipeline
-* CI/CD deployment workflow
-* Cloud deployment (AWS/GCP)
+- Replace the demand-ratio pricing heuristic with an actual optimizer
+  (e.g. grid search over price for max predicted revenue) — this is what's
+  needed to turn the current -0.68% into a real improvement.
+- Validate on real (non-synthetic) transaction data.
+- Persist prediction history to a database.
+- CI pipeline for retraining and regression-testing model metrics.

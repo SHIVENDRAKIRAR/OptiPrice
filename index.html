@@ -321,13 +321,13 @@
         </div>
         <div class="stat-card">
           <div class="stat-label">RMSE</div>
-          <div class="stat-value">3.2</div>
-          <div class="stat-delta up">↑ vs 8.1 baseline</div>
+          <div class="stat-value" id="stat-rmse">—</div>
+          <div class="stat-delta up" id="stat-rmse-delta">loading…</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Revenue Lift</div>
-          <div class="stat-value">14%</div>
-          <div class="stat-delta up">↑ over static pricing</div>
+          <div class="stat-value" id="stat-rev">—</div>
+          <div class="stat-delta" id="stat-rev-delta">loading…</div>
         </div>
         <div class="stat-card">
           <div class="stat-label">Training Data</div>
@@ -514,49 +514,27 @@
 
       <div class="card" style="margin-bottom:20px;">
         <div class="card-title">Model Comparison</div>
-        <div class="model-compare">
-          <div class="model-card">
-            <div class="model-name">Linear Regression</div>
-            <div class="metric-row"><span class="metric-label">RMSE</span><span class="metric-val">8.1</span></div>
-            <div class="metric-row"><span class="metric-label">MAE</span><span class="metric-val">6.4</span></div>
-            <div class="metric-row"><span class="metric-label">R²</span><span class="metric-val">0.61</span></div>
-          </div>
-          <div class="model-card">
-            <div class="model-name">Random Forest</div>
-            <div class="metric-row"><span class="metric-label">RMSE</span><span class="metric-val">4.8</span></div>
-            <div class="metric-row"><span class="metric-label">MAE</span><span class="metric-val">3.6</span></div>
-            <div class="metric-row"><span class="metric-label">R²</span><span class="metric-val">0.79</span></div>
-          </div>
-          <div class="model-card best">
-            <div class="best-badge">SELECTED</div>
-            <div class="model-name">XGBoost</div>
-            <div class="metric-row"><span class="metric-label">RMSE</span><span class="metric-val">3.2</span></div>
-            <div class="metric-row"><span class="metric-label">MAE</span><span class="metric-val">2.4</span></div>
-            <div class="metric-row"><span class="metric-label">R²</span><span class="metric-val">0.88</span></div>
-          </div>
+        <div class="model-compare" id="model-compare">
+          <div style="color:var(--muted); font-size:13px;">Loading metrics…</div>
         </div>
-        <div style="font-size:12px; color:var(--muted); margin-top:8px;">
-          Tuned via GridSearchCV (3-fold CV) · Best params: n_estimators=400, max_depth=6, lr=0.1
-        </div>
+        <div style="font-size:12px; color:var(--muted); margin-top:8px;" id="best-params-line"></div>
       </div>
 
       <div class="two-col">
         <div class="card">
           <div class="card-title">Feature Importances</div>
-          <div id="feature-importance-chart"></div>
+          <div id="feature-importance-chart">
+            <div style="color:var(--muted); font-size:13px;">Loading…</div>
+          </div>
         </div>
         <div class="card">
           <div class="card-title">Training Summary</div>
-          <div class="result-panel visible" style="margin-top:0;">
-            <div class="result-row"><span class="result-key">Training samples</span><span class="result-val">800,000</span></div>
-            <div class="result-row"><span class="result-key">Test samples</span><span class="result-val">200,000</span></div>
-            <div class="result-row"><span class="result-key">Features used</span><span class="result-val">11</span></div>
-            <div class="result-row"><span class="result-key">CV folds</span><span class="result-val">3</span></div>
-            <div class="result-row"><span class="result-key">Revenue improvement</span><span class="result-val highlight">+14%</span></div>
-            <div class="result-row"><span class="result-key">Inference latency</span><span class="result-val">&lt;50ms</span></div>
+          <div class="result-panel visible" style="margin-top:0;" id="training-summary">
+            <div class="result-row"><span class="result-key">Loading…</span><span class="result-val">—</span></div>
           </div>
         </div>
       </div>
+      <div class="error-msg" id="metrics-error"></div>
     </div>
 
   </main>
@@ -574,25 +552,12 @@ function showTab(name) {
   event.currentTarget.classList.add('active');
 }
 
-// Feature importance chart (static from training)
-const featureImportances = {
-  "price_ratio": 0.312,
-  "listed_price": 0.198,
-  "category_enc": 0.154,
-  "month": 0.102,
-  "region_mult": 0.079,
-  "week_of_year": 0.061,
-  "base_price": 0.048,
-  "category_demand_base": 0.022,
-  "day_of_week": 0.014,
-  "is_weekend": 0.007,
-  "region_enc": 0.003
-};
-
-function buildFIChart() {
+// ── Load real metrics from the API (backed by models/metrics.json) ──
+function buildFIChart(featureImportances) {
   const container = document.getElementById("feature-importance-chart");
-  const max = Math.max(...Object.values(featureImportances));
-  container.innerHTML = Object.entries(featureImportances)
+  const entries = Object.entries(featureImportances);
+  const max = Math.max(...entries.map(e => e[1]));
+  container.innerHTML = entries
     .sort((a,b) => b[1]-a[1])
     .map(([k,v]) => `
       <div class="fi-row">
@@ -604,7 +569,61 @@ function buildFIChart() {
       </div>
     `).join('');
 }
-buildFIChart();
+
+function renderModelCompare(comparison, bestModel) {
+  const container = document.getElementById("model-compare");
+  container.innerHTML = comparison.map(m => `
+    <div class="model-card ${m.model === bestModel ? 'best' : ''}">
+      ${m.model === bestModel ? '<div class="best-badge">Selected</div>' : ''}
+      <div class="model-name">${m.model}</div>
+      <div class="metric-row"><span class="metric-label">RMSE</span><span class="metric-val">${m.rmse}</span></div>
+      <div class="metric-row"><span class="metric-label">MAE</span><span class="metric-val">${m.mae}</span></div>
+      <div class="metric-row"><span class="metric-label">R²</span><span class="metric-val">${m.r2}</span></div>
+    </div>
+  `).join('');
+}
+
+async function loadMetrics() {
+  const errEl = document.getElementById("metrics-error");
+  try {
+    const res = await fetch(`${API_BASE}/metrics`);
+    if (!res.ok) throw new Error("Metrics endpoint returned " + res.status);
+    const m = await res.json();
+
+    // Top stat cards (Predict tab)
+    document.getElementById("stat-rmse").textContent = m.xgboost_rmse;
+    const lrRmse = m.model_comparison.find(x => x.model === "LinearRegression")?.rmse;
+    document.getElementById("stat-rmse-delta").textContent = lrRmse ? `↑ vs ${lrRmse} baseline` : "";
+
+    const revPct = m.revenue_improvement_pct;
+    const revEl = document.getElementById("stat-rev");
+    const revDeltaEl = document.getElementById("stat-rev-delta");
+    revEl.textContent = (revPct > 0 ? "+" : "") + revPct + "%";
+    revDeltaEl.textContent = revPct >= 0 ? "↑ over static pricing" : "↓ vs. current heuristic pricing";
+    revDeltaEl.className = "stat-delta " + (revPct >= 0 ? "up" : "down");
+
+    // Metrics tab
+    renderModelCompare(m.model_comparison, m.best_model);
+    const bp = m.best_params;
+    document.getElementById("best-params-line").textContent =
+      `Tuned via GridSearchCV (3-fold CV) · Best params: n_estimators=${bp.n_estimators}, max_depth=${bp.max_depth}, lr=${bp.learning_rate}`;
+
+    buildFIChart(m.feature_importances);
+
+    document.getElementById("training-summary").innerHTML = `
+      <div class="result-row"><span class="result-key">Training samples</span><span class="result-val">${m.train_size.toLocaleString()}</span></div>
+      <div class="result-row"><span class="result-key">Test samples</span><span class="result-val">${m.test_size.toLocaleString()}</span></div>
+      <div class="result-row"><span class="result-key">Features used</span><span class="result-val">${Object.keys(m.feature_importances).length}</span></div>
+      <div class="result-row"><span class="result-key">Best model</span><span class="result-val">${m.best_model}</span></div>
+      <div class="result-row"><span class="result-key">Revenue vs. heuristic pricing</span><span class="result-val ${revPct >= 0 ? 'highlight' : ''}">${(revPct > 0 ? "+" : "") + revPct}%</span></div>
+    `;
+  } catch (e) {
+    errEl.textContent = "Couldn't load /metrics: " + e.message + ". Make sure the backend is running and trained.";
+    errEl.classList.add("visible");
+    document.getElementById("model-compare").innerHTML = '<div style="color:var(--muted); font-size:13px;">Unavailable — start the API and run training first.</div>';
+  }
+}
+loadMetrics();
 
 // ── Predict ──
 async function runPredict() {
